@@ -1,81 +1,78 @@
-import React from "react";
-import { Link } from "react-router-dom";
-import PropTypes from 'prop-types';
+import PropTypes from "prop-types";
+import { Lock } from "lucide-react";
+import { formatPrice, FREE_SHIPPING_THRESHOLD, TAX_RATE } from "../lib/cart";
 
-const CartTotals = ({
-    subTotal,
-    tax,
-    discount,
-    total,
-    cart,
-    discountCode,
-    onRemoveCoupon
-}) => {
-    return (
-        <div className="border rounded-md p-4 bg-white">
-            <h3 className="text-lg font-semibold mb-4">Cart Totals</h3>
-            <div className="space-y-2">
-                <div className="flex justify-between">
-                    <span>Sub-total:</span>
-                    <span>${subTotal.toFixed(2)}</span>
-                </div>
+const Row = ({ label, value, className = "" }) => (
+  <div className={`flex items-center justify-between text-sm ${className}`}>
+    <span className="text-ink-500">{label}</span>
+    <span className="font-medium text-ink-900">{value}</span>
+  </div>
+);
 
-                <div className="flex justify-between">
-                    <span>Shipping:</span>
-                    <span>Free</span>
-                </div>
+const CartTotals = ({ subTotal, shipping, tax, discount, total, discountCode, children, action }) => {
+  const remaining = FREE_SHIPPING_THRESHOLD - subTotal;
+  const progress = Math.min(100, (subTotal / FREE_SHIPPING_THRESHOLD) * 100);
 
-                {discount > 0 && discountCode && (
-                    <div className="flex justify-between items-center text-green-600">
-                        <div className="flex items-center">
-                            <span>Discount ({discountCode}):</span>
-                            <button
-                                onClick={onRemoveCoupon}
-                                className="ml-2 text-red-500 hover:text-red-700 text-sm"
-                                aria-label="Remove coupon"
-                            >
-                                ✕
-                            </button>
-                        </div>
-                        <span>-${discount.toFixed(2)}</span>
-                    </div>
-                )}
+  return (
+    <div>
+      <h2 className="text-lg font-semibold text-ink-900">Order summary</h2>
 
-                <div className="flex justify-between">
-                    <span>Tax:</span>
-                    <span>${tax.toFixed(2)}</span>
-                </div>
-
-                <hr />
-
-                <div className="flex justify-between font-bold">
-                    <span>Total:</span>
-                    <span>${total.toFixed(2)}</span>
-                </div>
-            </div>
-
-            <Link
-                to={cart.length > 0 ? "/checkout" : "#"}
-                className={`btn btn-block mt-4 ${cart.length > 0
-                        ? 'bg-[#E0045D] hover:bg-[#c10353]'
-                        : 'bg-gray-400 cursor-not-allowed'
-                    } text-white`}
-                onClick={e => cart.length === 0 && e.preventDefault()}
-            >
-                Proceed to Checkout (${total.toFixed(2)})
-            </Link>
+      {subTotal > 0 && (
+        <div className="mt-4 rounded-xl bg-ink-50 p-3.5">
+          <p className="text-xs text-ink-600">
+            {remaining > 0 ? (
+              <>Add <strong className="text-ink-900">{formatPrice(remaining)}</strong> more for free shipping</>
+            ) : (
+              <strong className="text-emerald-700">You’ve unlocked free shipping 🎉</strong>
+            )}
+          </p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-200">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${remaining > 0 ? "bg-brand-600" : "bg-emerald-500"}`}
+              style={{ width: `${progress}%` }}
+            />
+          </div>
         </div>
-    );
+      )}
+
+      {children && <div className="mt-5">{children}</div>}
+
+      <div className="mt-5 space-y-3 border-t border-ink-100 pt-5">
+        <Row label="Subtotal" value={formatPrice(subTotal)} />
+        {discount > 0 && (
+          <Row
+            label={`Discount${discountCode ? ` (${discountCode})` : ""}`}
+            value={`−${formatPrice(discount)}`}
+            className="[&>span:last-child]:text-emerald-600"
+          />
+        )}
+        <Row label="Shipping" value={shipping === 0 ? "Free" : formatPrice(shipping)} />
+        <Row label={`Estimated tax (${Math.round(TAX_RATE * 100)}%)`} value={formatPrice(tax)} />
+      </div>
+
+      <div className="mt-5 flex items-baseline justify-between border-t border-ink-100 pt-5">
+        <span className="text-base font-semibold text-ink-900">Total</span>
+        <span className="text-2xl font-extrabold tracking-tight text-ink-900">{formatPrice(total)}</span>
+      </div>
+
+      {action && <div className="mt-6">{action}</div>}
+
+      <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-ink-400">
+        <Lock className="h-3.5 w-3.5" /> Secure, encrypted checkout
+      </p>
+    </div>
+  );
 };
 
 CartTotals.propTypes = {
-    subTotal: PropTypes.number.isRequired,
-    tax: PropTypes.number.isRequired,
-    discount: PropTypes.number.isRequired,
-    total: PropTypes.number.isRequired,
-    cart: PropTypes.array.isRequired,
-    discountCode: PropTypes.string,
-    onRemoveCoupon: PropTypes.func
+  subTotal: PropTypes.number.isRequired,
+  shipping: PropTypes.number.isRequired,
+  tax: PropTypes.number.isRequired,
+  discount: PropTypes.number,
+  total: PropTypes.number.isRequired,
+  discountCode: PropTypes.string,
+  children: PropTypes.node,
+  action: PropTypes.node,
 };
 
 export default CartTotals;

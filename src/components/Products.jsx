@@ -1,134 +1,82 @@
-import React, { useState, useContext } from "react";
-import { FaShoppingCart } from "react-icons/fa";
-import { Link } from "react-router-dom";
+import { useContext, useState } from "react";
+import { PackageSearch } from "lucide-react";
 import { UserContext } from "../Pages/User";
 import LoginModal from "./LoginModal";
+import ProductCard from "./ProductCard";
+import { useToast } from "./Toast";
+import { addItem } from "../lib/cart";
 
-function Products({ setCart, products, displayedProductsCount, isOffer }) {
-  const [seeMore, setSeeMore] = useState({});
+function Products({
+  setCart,
+  products,
+  displayedProductsCount,
+  isOffer,
+  wishlist = [],
+  setWishlist,
+  onResetFilters,
+  className = "",
+}) {
   const { isLoggedIn } = useContext(UserContext);
+  const { notify } = useToast();
   const [showLoginModal, setShowLoginModal] = useState(false);
 
-  function handleSeeMore(id) {
-    setSeeMore((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  }
+  const list = isOffer
+    ? products.filter((p) => p.offerPrice && p.offerPrice < p.price)
+    : products.slice(0, displayedProductsCount);
 
-  function handleBuy(id) {
-    const productToAdd = products.find((product) => product.id === id);
-    productToAdd.quantity &&
-      setCart((prevCart) =>
-        prevCart.some((item) => item.id === id)
-          ? prevCart
-          : [
-              ...prevCart,
-              {
-                ...productToAdd,
-                counter: 1,
-                finalPrice: productToAdd.offerPrice || productToAdd.price,
-              },
-            ]
-      );
-  }
+  const handleAddToCart = (product) => {
+    if (!isLoggedIn) return setShowLoginModal(true);
+    setCart((prev) => addItem(prev, product, 1));
+    notify(`${product.title} added to cart`, {
+      action: { to: "/cart", label: "View cart" },
+    });
+  };
 
-  const renderProductCard = (product) => (
-    <div key={product.id} className="overflow-hidden">
-      <Link to={`/product/${product.id}`} className="w-full">
-        <div className="card bg-base-100 w-60 shadow-lg border-1 border-gray-200 border-b-0 transition-transform transform hover:scale-105 hover:shadow-2xl rounded-lg cursor-pointer">
-          <figure className="relative">
-            <img
-              src={product.image}
-              alt={product.title}
-              className="h-60 object-cover w-full rounded-t-lg"
-            />
-            {product.bestseller && (
-              <div className="p-1 absolute top-2 left-2 rounded-2xl text-white bg-[#EE5858]">
-                Best seller
-              </div>
-            )}
-            {product.offer !== "0" && (
-              <div className="p-1 absolute top-2 left-2 bg-amber-300 rounded-2xl">
-                {product.offer}
-              </div>
-            )}
-          </figure>
-
-          <div className="card-body p-4">
-            <h2 className="card-title text-xl font-semibold line-clamp-1">
-              {product.title}
-            </h2>
-            <p className="text-sm text-gray-600">
-              ⭐{product.rating.rate}{" "}
-              <span className="bg-gray-300 p-1 rounded-2xl">
-                ({product.rating.count})
-              </span>
-            </p>
-
-            <p className="text-gray-700">
-              {seeMore[product.id]
-                ? product.description
-                : `${product.description.split(" ").slice(0, 8).join(" ")}...`}
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleSeeMore(product.id);
-                }}
-                className="ml-2 text-[#EE5858] hover:underline"
-              >
-                {seeMore[product.id] ? "See Less" : "See More"}
-              </button>
-            </p>
-
-            <div className="text-[#2DA5F3] text-lg font-semibold">
-              {product.offerPrice === 0 ? (
-                `${product.price}$`
-              ) : (
-                <>
-                  <span className="line-through text-gray-500 mr-1">
-                    {product.price}$
-                  </span>
-                  {product.offerPrice}$
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </Link>
-
-      <div className="card-actions justify-end">
-        <button
-          disabled={product.quantity === 0}
-          className="btn w-full mt-2 text-white bg-[#E0045D] hover:bg-[#E0045D] transition-colors"
-          onClick={(e) => {
-            e.preventDefault();
-            if (!isLoggedIn) {
-              setShowLoginModal(true);
-              return;
-            }
-            handleBuy(product.id);
-          }}
-        >
-          <FaShoppingCart className="mr-2" /> Add To Cart
-        </button>
-      </div>
-    </div>
-  );
+  const handleToggleWishlist = setWishlist
+    ? (product) => {
+        if (!isLoggedIn) return setShowLoginModal(true);
+        const exists = wishlist.some((p) => p.id === product.id);
+        setWishlist((prev) =>
+          exists ? prev.filter((p) => p.id !== product.id) : [...prev, product]
+        );
+        notify(exists ? "Removed from wishlist" : "Saved to wishlist", {
+          type: exists ? "info" : "success",
+        });
+      }
+    : undefined;
 
   return (
     <>
-      <div className="flex flex-wrap justify-around gap-10 mt-20 mb-20">
-        {isOffer
-          ? products
-              .filter((product) => product.offerPrice !== 0)
-              .map(renderProductCard)
-          : products.slice(0, displayedProductsCount).map(renderProductCard)}
-      </div>
-
-      {showLoginModal && (
-        <LoginModal onClose={() => setShowLoginModal(false)} />
+      {list.length === 0 ? (
+        <div className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-ink-200 bg-white px-6 py-20 text-center ${className}`}>
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink-50 text-ink-400">
+            <PackageSearch className="h-7 w-7" />
+          </div>
+          <p className="font-semibold text-ink-900">No products found</p>
+          <p className="mt-1 max-w-xs text-sm text-ink-400">
+            Try adjusting your filters or price range to see more results.
+          </p>
+          {onResetFilters && (
+            <button onClick={onResetFilters} className="btn-line mt-5">
+              Clear all filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className={`grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4 ${className}`}>
+          {list.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              onAddToCart={handleAddToCart}
+              onToggleWishlist={handleToggleWishlist}
+              isWishlisted={wishlist.some((p) => p.id === product.id)}
+            />
+          ))}
+        </div>
       )}
+
+      {showLoginModal && <LoginModal onClose={() => setShowLoginModal(false)} />}
     </>
   );
 }

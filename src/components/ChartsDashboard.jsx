@@ -10,32 +10,34 @@ import {
 
 const FinalPriceTrend = ({ products }) => {
 
-  const chartData = products.map((item, index) => ({
+  const chartData = products.map((item) => ({
     name: item.title,
     shortName: item.title.length > 20 ? item.title.slice(0, 20) + "..." : item.title,
     price: item.finalPrice,
   }));
 
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-md">
-      <h2 className="text-xl font-semibold mb-4">Final Price Trend</h2>
+    <div className="panel p-6">
+      <h2 className="text-base font-semibold text-ink-900 mb-1">Final price by product</h2>
+      <p className="mb-4 text-sm text-ink-400">Selling price after discounts</p>
 
       <div style={{ width: "100%", overflowX: "auto" }}>
         <div style={{ minWidth: chartData.length * 40, height: 350 }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 20, right: 30, bottom: 80, left: 10 }}>
-              <CartesianGrid strokeDasharray="3 3" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e3e9f1" vertical={false} />
               <XAxis
                 dataKey="shortName"
                 angle={-45}
                 textAnchor="end"
                 interval={Math.floor(chartData.length / 10)}
                 height={100}
+                tick={{ fontSize: 11, fill: "#627897" }}
               />
-              <YAxis />
+              <YAxis tick={{ fontSize: 12, fill: "#627897" }} axisLine={false} tickLine={false} />
               <Tooltip
-                formatter={(value, name) => [`${value} SAR`, "Final Price"]}
-                labelFormatter={(label, payload) => {
+                formatter={(value) => [`$${value}`, "Final price"]}
+                labelFormatter={(label) => {
                   const fullName = chartData.find(d => d.shortName === label)?.name;
                   return fullName || label;
                 }}
@@ -43,7 +45,7 @@ const FinalPriceTrend = ({ products }) => {
               <Line
                 type="monotone"
                 dataKey="price"
-                stroke="#4ADE80"
+                stroke="#E0045D"
                 strokeWidth={2}
                 dot={{ r: 3 }}
                 activeDot={{ r: 5 }}

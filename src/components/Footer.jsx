@@ -1,81 +1,130 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Mail, MapPin, Phone, Send } from "lucide-react";
+import { FaFacebookF, FaInstagram, FaXTwitter, FaYoutube } from "react-icons/fa6";
+import { FaCcVisa, FaCcMastercard, FaCcPaypal, FaApplePay, FaGooglePay } from "react-icons/fa";
+import logoImg from "../assets/logo1.png";
+import { useToast } from "./Toast";
+
+const shopLinks = [
+  { to: "/shop", label: "All products" },
+  { to: "/offers", label: "Today’s deals" },
+  { to: "/shop", label: "Laptops & Computers" },
+  { to: "/shop", label: "Smartphones" },
+  { to: "/shop", label: "Headphones" },
+];
+
+const accountLinks = [
+  { to: "/login", label: "Sign in" },
+  { to: "/signup", label: "Create account" },
+  { to: "/cart", label: "Shopping cart" },
+  { to: "/checkout", label: "Checkout" },
+];
+
 function Footer() {
+  const [email, setEmail] = useState("");
+  const { notify } = useToast();
+
+  const subscribe = (e) => {
+    e.preventDefault();
+    if (!email.trim()) return;
+    notify("Thanks for subscribing! Check your inbox for 10% off.");
+    setEmail("");
+  };
+
   return (
-    <>
-      <footer className="footer sm:footer-horizontal bg-gray-900 text-white p-10">
-        <aside>
-          <svg
-            width="50"
-            height="50"
-            viewBox="0 0 24 24"
-            xmlns="http://www.w3.org/2000/svg"
-            fillRule="evenodd"
-            clipRule="evenodd"
-            className="fill-current"
-          >
-            <path d="M22.672 15.226l-2.432.811.841 2.515c.33 1.019-.209 2.127-1.23 2.456-1.15.325-2.148-.321-2.463-1.226l-.84-2.518-5.013 1.677.84 2.517c.391 1.203-.434 2.542-1.831 2.542-.88 0-1.601-.564-1.86-1.314l-.842-2.516-2.431.809c-1.135.328-2.145-.317-2.463-1.229-.329-1.018.211-2.127 1.231-2.456l2.432-.809-1.621-4.823-2.432.808c-1.355.384-2.558-.59-2.558-1.839 0-.817.509-1.582 1.327-1.846l2.433-.809-.842-2.515c-.33-1.02.211-2.129 1.232-2.458 1.02-.329 2.13.209 2.461 1.229l.842 2.515 5.011-1.677-.839-2.517c-.403-1.238.484-2.553 1.843-2.553.819 0 1.585.509 1.85 1.326l.841 2.517 2.431-.81c1.02-.33 2.131.211 2.461 1.229.332 1.018-.21 2.126-1.23 2.456l-2.433.809 1.622 4.823 2.433-.809c1.242-.401 2.557.484 2.557 1.838 0 .819-.51 1.583-1.328 1.847m-8.992-6.428l-5.01 1.675 1.619 4.828 5.011-1.674-1.62-4.829z"></path>
-          </svg>
-          <p>
-            ACME Industries Ltd.
-            <br />
-            Providing reliable tech since 1992
+    <footer className="mt-auto bg-ink-900 text-ink-300">
+      <div className="container-page grid gap-12 py-16 lg:grid-cols-12">
+        <div className="lg:col-span-4">
+          <Link to="/home" className="flex items-center gap-2.5">
+            <img src={logoImg} alt="" className="h-10 w-10" />
+            <span className="text-xl font-bold tracking-tight text-white">Electronica</span>
+          </Link>
+          <p className="mt-4 max-w-sm text-sm leading-6">
+            Your trusted destination for the latest electronics — genuine
+            products, fair prices and support that actually helps.
           </p>
-        </aside>
-        <nav>
-          <h6 className="footer-title">Top category</h6>
-          <a className="link link-hover">Computer & Laptop</a>
-          <a className="link link-hover">Smartphone</a>
-          <a className="link link-hover">Headphone</a>
-          <h6 className="footer-title">Accessories</h6>
-          <a className="link link-hover">Camera & Photo</a>
-          <a className="link link-hover">TV & Homes </a>
+          <ul className="mt-6 space-y-2.5 text-sm">
+            <li className="flex items-center gap-2.5">
+              <MapPin className="h-4 w-4 text-brand-400" /> Cairo, Egypt
+            </li>
+            <li className="flex items-center gap-2.5">
+              <Phone className="h-4 w-4 text-brand-400" /> +20 100 000 0000
+            </li>
+            <li className="flex items-center gap-2.5">
+              <Mail className="h-4 w-4 text-brand-400" /> support@electronica.shop
+            </li>
+          </ul>
+        </div>
+
+        <nav className="lg:col-span-2" aria-label="Shop">
+          <h4 className="text-sm font-semibold text-white">Shop</h4>
+          <ul className="mt-4 space-y-3 text-sm">
+            {shopLinks.map((l) => (
+              <li key={l.label}>
+                <Link to={l.to} className="transition hover:text-white">{l.label}</Link>
+              </li>
+            ))}
+          </ul>
         </nav>
-        <nav>
-          <h6 className="footer-title">Quick links</h6>
-          <a className="link link-hover">Shop Products</a>
-          <a className="link link-hover">Shopping cart</a>
-          <a className="link link-hover">Wishlist</a>
-          <a className="link link-hover">Compare</a>
-          <a className="link link-hover">Track Order</a>
-          <a className="link link-hover">Customer Help</a>
-          <a className="link link-hover">About Us</a>
+
+        <nav className="lg:col-span-2" aria-label="Account">
+          <h4 className="text-sm font-semibold text-white">Account</h4>
+          <ul className="mt-4 space-y-3 text-sm">
+            {accountLinks.map((l) => (
+              <li key={l.label}>
+                <Link to={l.to} className="transition hover:text-white">{l.label}</Link>
+              </li>
+            ))}
+          </ul>
         </nav>
-        <nav>
-          <h6 className="footer-title">Popular Tags</h6>
-          <div className="flex flex-wrap w-40 gap-2">
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Game
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Iphone
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              TV
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Asus Laptops
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Macbook
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              SSD
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Graphics Card
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Power Bank
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Smart TV
-            </a>
-            <a className="border border-gray-400 p-0.5 hover:bg-[#777] cursor-pointer">
-              Speakers
-            </a>
+
+        <div className="lg:col-span-4">
+          <h4 className="text-sm font-semibold text-white">Stay in the loop</h4>
+          <p className="mt-4 text-sm leading-6">
+            Get early access to deals and new arrivals. No spam, unsubscribe anytime.
+          </p>
+          <form onSubmit={subscribe} className="mt-4 flex gap-2">
+            <label htmlFor="newsletter" className="sr-only">Email address</label>
+            <input
+              id="newsletter"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 text-sm text-white placeholder:text-ink-400 focus:border-brand-500 focus:outline-none"
+            />
+            <button type="submit" className="btn-brand h-11 shrink-0" aria-label="Subscribe">
+              <Send className="h-4 w-4" />
+              <span className="hidden sm:inline">Subscribe</span>
+            </button>
+          </form>
+          <div className="mt-6 flex gap-2">
+            {[FaFacebookF, FaInstagram, FaXTwitter, FaYoutube].map((Icon, i) => (
+              <a
+                key={i}
+                href="#"
+                onClick={(e) => e.preventDefault()}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-ink-300 transition hover:bg-brand-600 hover:text-white"
+                aria-label="Social link"
+              >
+                <Icon className="h-4 w-4" />
+              </a>
+            ))}
           </div>
-        </nav>
-      </footer>
-    </>
+        </div>
+      </div>
+
+      <div className="border-t border-white/5">
+        <div className="container-page flex flex-col items-center justify-between gap-4 py-6 text-xs sm:flex-row">
+          <p>© {new Date().getFullYear()} Electronica. All rights reserved.</p>
+          <div className="flex items-center gap-3 text-2xl text-ink-400">
+            <FaCcVisa /> <FaCcMastercard /> <FaCcPaypal /> <FaApplePay /> <FaGooglePay />
+          </div>
+        </div>
+      </div>
+    </footer>
   );
 }
 

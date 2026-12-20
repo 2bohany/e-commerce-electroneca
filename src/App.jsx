@@ -1,17 +1,21 @@
 import Home from "./Pages/Home";
 import Shop from "./Pages/Shop";
-import Dashboard from "./Pages/Dashboard";
 import CartPage from "./Pages/CartPage";
 import ProductDetails from "./Pages/ProductDetails";
 import productsList from "../product";
 import Checkout from "./Pages/CheckoutPage";
 import CheckoutSuccess from "./Pages/CheckoutSuccessPage";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { useState } from "react";
+import { Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
+
+// Charts are heavy and admin-only, so load the dashboard on demand.
+const Dashboard = lazy(() => import("./Pages/Dashboard"));
 import Offers from "./Pages/Offers";
 import SignUp from "./Pages/SignUp";
 import Login from "./Pages/Login";
 import LandingPage from "./Pages/LandingPage";
+import NotFound from "./Pages/NotFound";
+import ScrollToTop from "./components/ScrollToTop";
 
 function App() {
   const [cart, setCart] = useState([]);
@@ -20,7 +24,8 @@ function App() {
   const [wishlist, setWishlist] = useState([]);
 
   return (
-    <BrowserRouter>
+    <>
+      <ScrollToTop />
       <Routes>
         <Route
           path="/"
@@ -94,18 +99,31 @@ function App() {
         <Route
           path="/dashboard"
           element={
-            <Dashboard
-              cart={cart}
-              setCart={setCart}
-              wishlist={wishlist}
-              setWishlist={setWishlist}
-            />
+            <Suspense
+              fallback={
+                <div className="flex min-h-screen items-center justify-center">
+                  <span className="h-8 w-8 animate-spin rounded-full border-2 border-ink-200 border-t-brand-600" />
+                </div>
+              }
+            >
+              <Dashboard
+                cart={cart}
+                setCart={setCart}
+                wishlist={wishlist}
+                setWishlist={setWishlist}
+              />
+            </Suspense>
           }
         />
         <Route
           path="/cart"
           element={
-            <CartPage cart={cart} setCart={setCart} wishlist={wishlist} />
+            <CartPage
+              cart={cart}
+              setCart={setCart}
+              wishlist={wishlist}
+              setWishlist={setWishlist}
+            />
           }
         />
         <Route
@@ -132,8 +150,19 @@ function App() {
         />
         <Route path="/signup" element={<SignUp />} />
         <Route path="/login" element={<Login />} />
+        <Route
+          path="*"
+          element={
+            <NotFound
+              cart={cart}
+              setCart={setCart}
+              wishlist={wishlist}
+              setWishlist={setWishlist}
+            />
+          }
+        />
       </Routes>
-    </BrowserRouter>
+    </>
   );
 }
 

@@ -16,7 +16,13 @@ const useProduct = (id) => {
   useEffect(() => {
     window.scrollTo(0, 0);
     setLoading(true);
+    setQuantity(1);
+    setActiveTab("description");
     setError(null);
+    setRating(0);
+    setComment("");
+    setRatingSubmitted(false);
+    setCommentSubmitted(false);
 
     const selectedProduct = productsList.find(
       (item) => item.id === parseInt(id)
@@ -31,7 +37,7 @@ const useProduct = (id) => {
       );
       setRelatedProducts(filteredProducts.slice(0, 4));
     } else {
-      setError("❌ Product not found.");
+      setError("Product not found.");
     }
 
     setLoading(false);

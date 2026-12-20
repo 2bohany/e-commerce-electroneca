@@ -1,426 +1,459 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useCallback, useContext, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Heart,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  Truck,
+  User,
+  UserPlus,
+  X,
+} from "lucide-react";
 import Search from "./Search";
-import { useContext, useState } from "react";
 import { UserContext } from "../Pages/User";
 import logoImg from "../assets/logo1.png";
-import emptyCart from "../assets/11329060new.png";
+import useClickOutside from "../hooks/useClickOutside";
+import { useToast } from "./Toast";
+import {
+  addItem,
+  cartTotals,
+  formatPrice,
+  itemCount,
+  lineTotal,
+  removeItem,
+  setItemQty,
+  unitPrice,
+} from "../lib/cart";
 
-function Navbar({ cart, setCart, wishlist, setWishlist }) {
+const popover = {
+  initial: { opacity: 0, y: 8, scale: 0.98 },
+  animate: { opacity: 1, y: 0, scale: 1 },
+  exit: { opacity: 0, y: 8, scale: 0.98 },
+  transition: { duration: 0.16 },
+};
+
+function Badge({ count }) {
+  if (!count) return null;
+  return (
+    <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white ring-2 ring-ink-900">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function Navbar({ cart = [], setCart = () => {}, wishlist = [], setWishlist = () => {} }) {
   const navigate = useNavigate();
   const { isLoggedIn, currentUser, logout } = useContext(UserContext);
-  const [errorMessage, setErrorMessage] = useState("");
+  const { notify } = useToast();
+  const [openMenu, setOpenMenu] = useState(null); // "cart" | "wishlist" | "user" | null
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const actionsRef = useRef(null);
+
+  const closeMenus = useCallback(() => setOpenMenu(null), []);
+  useClickOutside(actionsRef, closeMenus, openMenu !== null);
+  const toggle = (name) => setOpenMenu((m) => (m === name ? null : name));
 
   const handleLogout = () => {
     logout();
     setCart([]);
+    setWishlist([]);
+    setOpenMenu(null);
     navigate("/login");
   };
 
-  function handleRemoveFromCart(id) {
-    setCart((cart) => cart.filter((product) => product.id !== id));
-  }
-
-  function handleIncProductCount(id) {
-    setCart((cart) =>
-      cart.map((product) => {
-        if (product.id === id) {
-          if (product.counter < product.quantity) {
-            const newCounter = product.counter + 1;
-            return {
-              ...product,
-              counter: newCounter,
-              isMaxCount: false,
-              finalPrice: product.offerPrice
-                ? product.offerPrice * newCounter
-                : product.price * newCounter,
-            };
-          } else {
-            return { ...product, isMaxCount: true };
-          }
-        }
-        return product;
-      })
-    );
-  }
-
-  function handleDecProductCount(id) {
-    setCart((prevCart) =>
-      prevCart.map((product) => {
-        if (product.id === id && product.counter > 1) {
-          const newCounter = product.counter - 1;
-          return {
-            ...product,
-            counter: newCounter,
-            isMaxCount: false,
-            finalPrice: product.offerPrice
-              ? product.offerPrice * newCounter
-              : product.price * newCounter,
-          };
-        }
-        return product;
-      })
-    );
-  }
-
-  function handleRemoveFromWishlist(id) {
-    setWishlist((wishlist) => wishlist.filter((product) => product.id !== id));
-  }
-
-  function handleAddToCartFromWishlist(id) {
+  const handleAddToCartFromWishlist = (product) => {
     if (!isLoggedIn) {
-      setErrorMessage("You must be logged in to add items to the cart.");
-      setTimeout(() => setErrorMessage(""), 3000);
+      notify("Please sign in to add items to your cart.", { type: "error" });
       return;
     }
+    setCart((prev) => addItem(prev, product, 1));
+    notify("Added to cart", { action: { to: "/cart", label: "View cart" } });
+  };
 
-    const product = wishlist.find((item) => item.id === id);
-    setCart((prevCart) => {
-      const alreadyInCart = prevCart.some((item) => item.id === id);
-      return alreadyInCart
-        ? prevCart
-        : [...prevCart, { ...product, counter: 1 }];
-    });
-  }
+  const count = itemCount(cart);
+  const { subtotal } = cartTotals(cart);
+
+  const navLinks = [
+    { to: "/home", label: "Home" },
+    { to: "/shop", label: "Shop" },
+    { to: "/offers", label: "Deals" },
+    ...(currentUser?.role === "admin" ? [{ to: "/dashboard", label: "Dashboard" }] : []),
+  ];
+
+  const linkClass = ({ isActive }) =>
+    `relative rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      isActive ? "text-white" : "text-ink-300 hover:text-white"
+    }`;
+
+  const initials = (currentUser?.username || "?").slice(0, 2).toUpperCase();
 
   return (
-    <div className="navbar shadow-sm sticky top-0 z-50 bg-[#001937] px-4 md:px-16">
-      <div className="flex-1">
-        <Link to="/home" className="btn btn-ghost p-0">
-          <img src={logoImg} alt="Logo" className="h-10 md:h-12" />
-        </Link>
+    <header className="sticky top-0 z-50">
+      {/* Announcement bar */}
+      <div className="hidden bg-ink-950 text-ink-300 sm:block">
+        <div className="container-page flex h-9 items-center justify-between text-xs">
+          <p className="flex items-center gap-2">
+            <Truck className="h-3.5 w-3.5 text-brand-400" />
+            Free shipping on orders over $1,000 · 30-day hassle-free returns
+          </p>
+          <p className="hidden md:block">Support: support@electronica.shop</p>
+        </div>
       </div>
 
-      <div className="flex items-center gap-4 md:gap-4">
-        <div>
-          <Search />
-        </div>
-
-        <div className="dropdown dropdown-end">
-          <div tabIndex={0} role="button" className="btn btn-ghost btn-circle">
-            <div className="indicator">
-              {wishlist.length ? (
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="red"
-                  viewBox="0 0 24 24"
-                  stroke="red"
-                  strokeWidth={2}
-                  className="h-6 w-6"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 6.01 4.01 4 6.5 4c1.74 0 3.41 1.01 4.13 2.44h1.74C14.09 5.01 15.76 4 17.5 4 19.99 4 22 6.01 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                  />
-                </svg>
-              ) : (
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  className="h-6 w-6 text-red-500"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 6.01 4.01 4 6.5 4c1.74 0 3.41 1.01 4.13 2.44h1.74C14.09 5.01 15.76 4 17.5 4 19.99 4 22 6.01 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                  />
-                </svg>
-              )}
-              <span className="badge badge-sm indicator-item">
-                {wishlist.length}
-              </span>
-            </div>
-          </div>
-
-          <div
-            tabIndex={0}
-            className="card card-compact dropdown-content bg-base-100 z-10 mt-3 w-96 shadow-lg"
+      <div className="border-b border-white/5 bg-ink-900/95 backdrop-blur supports-[backdrop-filter]:bg-ink-900/85">
+        <div className="container-page flex h-16 items-center gap-4 lg:gap-8">
+          {/* Mobile menu toggle */}
+          <button
+            className="icon-btn -ml-2 text-white hover:bg-white/10 lg:hidden"
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
           >
-            <div className="card-body max-h-96 overflow-y-auto space-y-4">
-              {wishlist.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-60 text-center text-gray-400">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-16 w-16 mb-3 text-gray-300"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="1.5"
-                      d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 6.01 4.01 4 6.5 4c1.74 0 3.41 1.01 4.13 2.44h1.74C14.09 5.01 15.76 4 17.5 4 19.99 4 22 6.01 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                    />
-                  </svg>
-                  <span>Your favourite list is empty</span>
-                  <img
-                    src="https://img.icons8.com/?size=100&id=117006&format=png&color=000000"
-                    alt="Empty favourites"
-                    className="w-50 relative left-[30%] translate-x-[-50%]"
-                  />
-                  <Link to={`/shop`} className="w-full">
-                    <button
-                      className="btn w-50 text-white"
-                      style={{ backgroundColor: "#001937" }}
-                    >
-                      Show Products
-                    </button>
-                  </Link>
-                </div>
-              ) : (
-                <>
-                  <span className="text-lg font-bold text-center block">
-                    {wishlist.length === 1
-                      ? `${wishlist.length} Item`
-                      : `${wishlist.length} Items`}
-                  </span>
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
 
-                  {wishlist.map((product) => (
-                    <div
-                      className="flex items-center gap-4 p-3 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition"
-                      key={product.id}
-                    >
-                      <img
-                        src={product.image}
-                        alt={product.title}
-                        className="w-20 h-20 object-cover rounded-md"
-                      />
-                      <div className="flex flex-col justify-between flex-grow">
-                        <h6 className="font-semibold text-sm line-clamp-2">
-                          {product.title}
-                        </h6>
-                        <p className="text-[#E0045D] font-medium text-sm mt-1">
-                          Price: {product.finalPrice}$
-                        </p>
-                        <div className="flex gap-2 mt-2">
-                          <button
-                            className="btn btn-sm bg-blue-500 text-white hover:bg-blue-600"
-                            onClick={() =>
-                              handleAddToCartFromWishlist(product.id)
-                            }
-                          >
-                            Add to Cart
-                          </button>
-                          <button
-                            className="btn btn-sm bg-red-500 text-white hover:bg-red-600"
-                            onClick={() => handleRemoveFromWishlist(product.id)}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+          {/* Brand */}
+          <Link to="/home" className="flex shrink-0 items-center gap-2.5">
+            <img src={logoImg} alt="" className="h-9 w-9" />
+            <span className="text-lg font-bold tracking-tight text-white">
+              Electronica
+            </span>
+          </Link>
 
-        <div className="dropdown dropdown-end">
-          <div tabIndex={0} role="button" className="btn btn-ghost btn-circle">
-            <div className="indicator">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="#E0045D"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-                />
-              </svg>
-              <span className="badge badge-sm indicator-item">
-                {cart.length}
-              </span>
-            </div>
-          </div>
-          <div
-            tabIndex={0}
-            className="card card-compact dropdown-content bg-base-100 z-1 mt-3 w-110 shadow"
-          >
-            <div className="card-body h-96 overflow-y-auto">
-              <span className="text-lg font-bold text-center">
-                {cart.length === 0 && (
+          {/* Desktop nav */}
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+            {navLinks.map((l) => (
+              <NavLink key={l.to} to={l.to} className={linkClass}>
+                {({ isActive }) => (
                   <>
-                    <span>Your cart is empty</span>
-                    <img
-                      src={emptyCart}
-                      alt="Empty cart"
-                      className="w-50 relative left-[50%] translate-x-[-50%]"
-                    />
-                    <Link to={`/shop`} className="w-full">
-                      <button
-                        className="btn w-full mt-2 text-white"
-                        style={{ backgroundColor: "#001937" }}
-                      >
-                        Start shoping
-                      </button>
-                    </Link>
+                    {l.label}
+                    {isActive && (
+                      <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-brand-500" />
+                    )}
                   </>
                 )}
-                {cart.length === 1 && `${cart.length} Item`}
-                {cart.length > 1 && `${cart.length} Items`}
-              </span>
-              {cart.map((product) => (
-                <div className="flex justify-between gap-3" key={product.id}>
-                  <img src={product.image} alt="" className="h-26" />
-                  <div className="flex flex-col justify-between basis-90 pb-1">
-                    <div>
-                      <h6>{product.title}</h6>
-                    </div>
-                    <div>
-                      <button
-                        disabled={product.isMaxCount}
-                        className="btn bg-blue-400 rounded-full p-0 h-8 w-8 mr-1 text-white"
-                        onClick={() => handleIncProductCount(product.id)}
-                      >
-                        +
-                      </button>
-                      <span>Count: {product.counter}</span>
-                      {product.counter === 1 ? (
-                        <button
-                          className="btn bg-blue-400 rounded-full p-0 h-8 w-8 ml-1 text-white"
-                          onClick={() => handleRemoveFromCart(product.id)}
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-6 w-6 text-white hover:text-red-500 cursor-pointer transition-colors"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                            />
-                          </svg>
-                        </button>
-                      ) : (
-                        <button
-                          className="btn bg-blue-400 rounded-full p-0 h-8 w-8 ml-1 text-white"
-                          onClick={() => handleDecProductCount(product.id)}
-                        >
-                          -
-                        </button>
-                      )}
-                      {product.isMaxCount ? (
-                        <p className="text-red-600">
-                          That's the maximum available quantity of the product
-                        </p>
-                      ) : (
-                        ""
-                      )}
-                    </div>
-                    <div>
-                      {" "}
-                      <p className="text-[#E0045D]">
-                        Price: {product.finalPrice}$
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <button
-                      className="cursor-pointer"
-                      onClick={() => handleRemoveFromCart(product.id)}
-                    >
-                      ❌
-                    </button>
-                  </div>
-                </div>
-              ))}
-              {cart.length != 0 ? (
-                <span className="text-info text-center">
-                  Total:
-                  {cart.reduce((a, p) => a + p.finalPrice, 0)}$
-                </span>
-              ) : (
-                ""
-              )}
-              <div className="card-actions">
-                {
-                  <Link
-                    to="/cart"
-                    className="btn btn-block text-white"
-                    style={{ backgroundColor: "#E0045D" }}
+              </NavLink>
+            ))}
+          </nav>
+
+          <Search className="mx-auto hidden w-full max-w-md md:block" />
+
+          {/* Actions */}
+          <div ref={actionsRef} className="ml-auto flex items-center gap-1 md:ml-0">
+            {/* Wishlist */}
+            <div className="relative">
+              <button
+                className={`icon-btn text-white hover:bg-white/10 ${openMenu === "wishlist" ? "bg-white/10" : ""}`}
+                onClick={() => toggle("wishlist")}
+                aria-label={`Wishlist, ${wishlist.length} items`}
+                aria-expanded={openMenu === "wishlist"}
+              >
+                <Heart className="h-5 w-5" fill={wishlist.length ? "currentColor" : "none"} />
+                <Badge count={wishlist.length} />
+              </button>
+              <AnimatePresence>
+                {openMenu === "wishlist" && (
+                  <motion.div
+                    {...popover}
+                    className="fixed inset-x-3 top-[4.5rem] origin-top-right rounded-2xl border border-ink-100 bg-white shadow-[var(--shadow-pop)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96"
                   >
-                    View Cart
-                  </Link>
-                }
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="dropdown dropdown-end">
-          <div
-            tabIndex={0}
-            role="button"
-            className="btn btn-ghost btn-circle avatar"
-          >
-            <div className="w-10 rounded-full">
-              <img
-                alt="Tailwind CSS Navbar component"
-                src="https://img.daisyui.com/images/stock/photo-1534528741775-53994a69daeb.webp"
-              />
-            </div>
-          </div>
-          <ul
-            tabIndex={0}
-            className="menu menu-sm dropdown-content bg-base-100 rounded-box z-1 mt-3 w-52 p-2 shadow"
-          >
-            {!isLoggedIn ? (
-              <>
-                <li>
-                  <Link to="/signup">Sign Up</Link>
-                </li>
-                <li>
-                  <Link to="/login">Login</Link>
-                </li>
-              </>
-            ) : (
-              <>
-                <li>
-                  <span className="px-4 py-2 text-gray-700">
-                    Hello, {currentUser?.username}
-                  </span>
-                </li>
-                {currentUser?.role === "admin" && (
-                  <li>
-                    <Link to="/dashboard">Dashboard</Link>
-                  </li>
+                    <div className="flex items-center justify-between border-b border-ink-100 px-5 py-4">
+                      <h3 className="font-semibold text-ink-900">Wishlist</h3>
+                      <span className="text-xs text-ink-400">
+                        {wishlist.length} {wishlist.length === 1 ? "item" : "items"}
+                      </span>
+                    </div>
+                    {wishlist.length === 0 ? (
+                      <div className="flex flex-col items-center px-6 py-10 text-center">
+                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
+                          <Heart className="h-6 w-6" />
+                        </div>
+                        <p className="font-medium text-ink-900">Your wishlist is empty</p>
+                        <p className="mt-1 text-sm text-ink-400">
+                          Tap the heart on any product to save it here.
+                        </p>
+                        <Link to="/shop" onClick={closeMenus} className="btn-ink mt-5">
+                          Browse products
+                        </Link>
+                      </div>
+                    ) : (
+                      <ul className="scrollbar-thin max-h-96 divide-y divide-ink-100 overflow-y-auto">
+                        {wishlist.map((product) => (
+                          <li key={product.id} className="flex gap-3 px-5 py-4">
+                            <Link to={`/product/${product.id}`} onClick={closeMenus} className="shrink-0">
+                              <img
+                                src={product.image}
+                                alt={product.title}
+                                className="h-16 w-16 rounded-xl bg-ink-50 object-contain p-1.5 mix-blend-multiply"
+                              />
+                            </Link>
+                            <div className="flex min-w-0 flex-1 flex-col">
+                              <Link
+                                to={`/product/${product.id}`}
+                                onClick={closeMenus}
+                                className="line-clamp-2 text-sm font-medium text-ink-900 hover:text-brand-600"
+                              >
+                                {product.title}
+                              </Link>
+                              <span className="mt-0.5 text-sm font-semibold text-ink-900">
+                                {formatPrice(unitPrice(product))}
+                              </span>
+                              <div className="mt-2 flex gap-2">
+                                <button
+                                  className="rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-ink-800 cursor-pointer"
+                                  onClick={() => handleAddToCartFromWishlist(product)}
+                                >
+                                  Add to cart
+                                </button>
+                                <button
+                                  className="rounded-lg px-3 py-1.5 text-xs font-medium text-ink-500 transition hover:bg-ink-50 hover:text-red-600 cursor-pointer"
+                                  onClick={() =>
+                                    setWishlist((w) => w.filter((p) => p.id !== product.id))
+                                  }
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </motion.div>
                 )}
-                <li>
-                  <Link to="/shop">Shop</Link>
-                </li>
-              {/* <li>
-                  <a>Settings</a>
-                </li> */}
-                <li>
-                  <button onClick={handleLogout}>Logout</button>
-                </li>
-              </>
-            )}
-          </ul>
+              </AnimatePresence>
+            </div>
+
+            {/* Cart */}
+            <div className="relative">
+              <button
+                className={`icon-btn text-white hover:bg-white/10 ${openMenu === "cart" ? "bg-white/10" : ""}`}
+                onClick={() => toggle("cart")}
+                aria-label={`Cart, ${count} items`}
+                aria-expanded={openMenu === "cart"}
+              >
+                <ShoppingBag className="h-5 w-5" />
+                <Badge count={count} />
+              </button>
+              <AnimatePresence>
+                {openMenu === "cart" && (
+                  <motion.div
+                    {...popover}
+                    className="fixed inset-x-3 top-[4.5rem] origin-top-right rounded-2xl border border-ink-100 bg-white shadow-[var(--shadow-pop)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[26rem]"
+                  >
+                    <div className="flex items-center justify-between border-b border-ink-100 px-5 py-4">
+                      <h3 className="font-semibold text-ink-900">Your cart</h3>
+                      <span className="text-xs text-ink-400">
+                        {count} {count === 1 ? "item" : "items"}
+                      </span>
+                    </div>
+
+                    {cart.length === 0 ? (
+                      <div className="flex flex-col items-center px-6 py-10 text-center">
+                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink-50 text-ink-400">
+                          <ShoppingBag className="h-6 w-6" />
+                        </div>
+                        <p className="font-medium text-ink-900">Your cart is empty</p>
+                        <p className="mt-1 text-sm text-ink-400">
+                          Looks like you haven’t added anything yet.
+                        </p>
+                        <Link to="/shop" onClick={closeMenus} className="btn-brand mt-5">
+                          Start shopping
+                        </Link>
+                      </div>
+                    ) : (
+                      <>
+                        <ul className="scrollbar-thin max-h-80 divide-y divide-ink-100 overflow-y-auto">
+                          {cart.map((product) => (
+                            <li key={product.id} className="flex gap-3 px-5 py-4">
+                              <img
+                                src={product.image}
+                                alt={product.title}
+                                className="h-16 w-16 shrink-0 rounded-xl bg-ink-50 object-contain p-1.5 mix-blend-multiply"
+                              />
+                              <div className="flex min-w-0 flex-1 flex-col">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="line-clamp-2 text-sm font-medium text-ink-900">
+                                    {product.title}
+                                  </p>
+                                  <button
+                                    onClick={() => setCart((c) => removeItem(c, product.id))}
+                                    className="shrink-0 text-ink-300 transition hover:text-red-600 cursor-pointer"
+                                    aria-label={`Remove ${product.title}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
+                                <div className="mt-2 flex items-center justify-between">
+                                  <div className="inline-flex items-center rounded-lg border border-ink-200">
+                                    <button
+                                      className="flex h-7 w-7 items-center justify-center text-ink-500 hover:text-ink-900 disabled:opacity-30 cursor-pointer"
+                                      disabled={product.counter <= 1}
+                                      onClick={() =>
+                                        setCart((c) => setItemQty(c, product.id, product.counter - 1))
+                                      }
+                                      aria-label="Decrease quantity"
+                                    >
+                                      <Minus className="h-3.5 w-3.5" />
+                                    </button>
+                                    <span className="w-7 text-center text-sm font-medium tabular-nums">
+                                      {product.counter}
+                                    </span>
+                                    <button
+                                      className="flex h-7 w-7 items-center justify-center text-ink-500 hover:text-ink-900 disabled:opacity-30 cursor-pointer"
+                                      disabled={product.counter >= product.quantity}
+                                      onClick={() =>
+                                        setCart((c) => setItemQty(c, product.id, product.counter + 1))
+                                      }
+                                      aria-label="Increase quantity"
+                                    >
+                                      <Plus className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                  <span className="text-sm font-semibold text-ink-900">
+                                    {formatPrice(lineTotal(product))}
+                                  </span>
+                                </div>
+                                {product.counter >= product.quantity && (
+                                  <p className="mt-1 text-xs text-amber-600">
+                                    Max available quantity reached
+                                  </p>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="space-y-3 border-t border-ink-100 px-5 py-4">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-ink-500">Subtotal</span>
+                            <span className="text-base font-bold text-ink-900">
+                              {formatPrice(subtotal)}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Link to="/cart" onClick={closeMenus} className="btn-line">
+                              View cart
+                            </Link>
+                            <Link to="/checkout" onClick={closeMenus} className="btn-brand">
+                              Checkout
+                            </Link>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* User */}
+            <div className="relative ml-1">
+              <button
+                className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition cursor-pointer ${
+                  isLoggedIn
+                    ? "bg-brand-600 text-white ring-2 ring-white/10 hover:ring-white/30"
+                    : "bg-white/10 text-white hover:bg-white/20"
+                }`}
+                onClick={() => toggle("user")}
+                aria-label="Account menu"
+                aria-expanded={openMenu === "user"}
+              >
+                {isLoggedIn ? initials : <User className="h-[18px] w-[18px]" />}
+              </button>
+              <AnimatePresence>
+                {openMenu === "user" && (
+                  <motion.div
+                    {...popover}
+                    className="absolute right-0 top-12 w-60 origin-top-right overflow-hidden rounded-2xl border border-ink-100 bg-white p-1.5 shadow-[var(--shadow-pop)]"
+                  >
+                    {!isLoggedIn ? (
+                      <>
+                        <div className="px-3 py-2.5">
+                          <p className="text-sm font-semibold text-ink-900">Welcome</p>
+                          <p className="text-xs text-ink-400">Sign in for the best experience</p>
+                        </div>
+                        <Link to="/login" onClick={closeMenus} className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-700 hover:bg-ink-50">
+                          <LogIn className="h-4 w-4 text-ink-400" /> Sign in
+                        </Link>
+                        <Link to="/signup" onClick={closeMenus} className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-700 hover:bg-ink-50">
+                          <UserPlus className="h-4 w-4 text-ink-400" /> Create account
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-3 border-b border-ink-100 px-3 pb-3 pt-2">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">
+                            {initials}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-ink-900">
+                              {currentUser?.username}
+                            </p>
+                            <p className="text-xs capitalize text-ink-400">{currentUser?.role || "customer"}</p>
+                          </div>
+                        </div>
+                        <div className="py-1">
+                          {currentUser?.role === "admin" && (
+                            <Link to="/dashboard" onClick={closeMenus} className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-700 hover:bg-ink-50">
+                              <LayoutDashboard className="h-4 w-4 text-ink-400" /> Dashboard
+                            </Link>
+                          )}
+                          <Link to="/cart" onClick={closeMenus} className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-700 hover:bg-ink-50">
+                            <ShoppingBag className="h-4 w-4 text-ink-400" /> My cart
+                          </Link>
+                          <button onClick={handleLogout} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-600 hover:bg-red-50 cursor-pointer">
+                            <LogOut className="h-4 w-4" /> Sign out
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
         </div>
 
-        {errorMessage && (
-          <div className="error-message text-red-500 text-sm">
-            {errorMessage}
-          </div>
-        )}
+        {/* Mobile panel */}
+        <AnimatePresence>
+          {mobileOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden border-t border-white/5 lg:hidden"
+            >
+              <div className="container-page space-y-3 py-4">
+                <Search className="md:hidden" onNavigate={() => setMobileOpen(false)} />
+                <nav className="flex flex-col" aria-label="Mobile">
+                  {navLinks.map((l) => (
+                    <NavLink
+                      key={l.to}
+                      to={l.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `rounded-xl px-3 py-2.5 text-sm font-medium ${
+                          isActive ? "bg-white/10 text-white" : "text-ink-300 hover:bg-white/5 hover:text-white"
+                        }`
+                      }
+                    >
+                      {l.label}
+                    </NavLink>
+                  ))}
+                </nav>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-    </div>
+    </header>
   );
 }
 

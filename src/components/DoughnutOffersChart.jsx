@@ -13,7 +13,7 @@ const DoughnutOffersChart = ({ products }) => {
     datasets: [
       {
         data: [offerCount, regularCount],
-        backgroundColor: ["#22c55e", "#f97316"],
+        backgroundColor: ["#E0045D", "#001937"],
         borderWidth: 2,
       },
     ],
@@ -26,10 +26,10 @@ const DoughnutOffersChart = ({ products }) => {
       legend: {
         position: "bottom",
         labels: {
-          color: "#374151",
+          color: "#445a79",
           font: {
-            size: 14,
-            weight: "bold",
+            size: 13,
+            weight: "500",
           },
           padding: 16,
         },
@@ -44,10 +44,9 @@ const DoughnutOffersChart = ({ products }) => {
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg p-15 w-full sm:w-[400px] md:w-[450px]">
-      <h2 className="text-xl font-semibold text-center text-gray-800 mb-4">
-        Offer Distribution
-      </h2>
+    <div className="panel h-full p-6">
+      <h2 className="text-base font-semibold text-ink-900 mb-1">Offer distribution</h2>
+      <p className="mb-4 text-sm text-ink-400">Discounted vs. regular-price products</p>
       <div className="relative h-[300px]">
         <Doughnut data={data} options={options} />
       </div>

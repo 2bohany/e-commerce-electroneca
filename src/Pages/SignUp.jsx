@@ -1,146 +1,118 @@
-import React, { useState, useContext } from "react";
-import { FaUser, FaLock, FaEnvelope } from "react-icons/fa";
-import { useNavigate, Link } from "react-router-dom";
-import { UserContext } from './User';
+import { useContext, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { AlertCircle, Check, Lock, Mail, User } from "lucide-react";
+import { UserContext } from "./User";
+import { AuthField, AuthLayout } from "../components/AuthLayout";
+import { useToast } from "../components/Toast";
+
+const rules = [
+  { test: (p) => p.length >= 5, label: "At least 5 characters" },
+  { test: (p) => /[a-zA-Z]/.test(p), label: "A letter" },
+  { test: (p) => /\d/.test(p), label: "A number" },
+  { test: (p) => /[^a-zA-Z0-9]/.test(p), label: "A symbol" },
+];
 
 const SignUp = () => {
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const navigate = useNavigate();
-
+  const { notify } = useToast();
   const { addUser, users } = useContext(UserContext);
+
+  const passed = rules.filter((r) => r.test(password)).length;
+  const mismatch = confirmPassword && password !== confirmPassword;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');  
+    setError("");
 
-    
     if (!username || !email || !password || !confirmPassword) {
-      setError('Please fill in all fields');
-      setLoading(false);
-      return;
+      return setError("Please fill in all fields.");
     }
-
+    if (passed < rules.length) {
+      return setError("Password must be at least 5 characters and include a letter, a number and a symbol.");
+    }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
-      setLoading(false);
-      return;
+      return setError("Passwords do not match.");
+    }
+    if (users.some((u) => u.username === username || u.email === email)) {
+      return setError("An account with this username or email already exists.");
     }
 
-    
-    const passwordPattern = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{5,}$/;
-if (!passwordPattern.test(password)) {
-  setError('Password must be at least 5 characters long and contain letters, numbers, and symbols.');
-  setLoading(false);
-  return;
-}
-
-    const userExists = users.some(
-      (user) => user.username === username || user.email === email
-    );
-    if (userExists) {
-      setError('Username or email already exists');
-      setLoading(false);
-      return;
-    }
-
-    
+    setLoading(true);
     setTimeout(() => {
       addUser({ username, email, password });
-      setLoading(false);  
-      navigate('/login');  
-    }, 1000);  
+      setLoading(false);
+      notify("Account created — please sign in.");
+      navigate("/login");
+    }, 700);
   };
 
+  const strengthColor = ["bg-ink-100", "bg-red-500", "bg-amber-500", "bg-amber-400", "bg-emerald-500"][passed];
+
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-blue-500 to-fuchsia-600">
-      <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-sm">
-        <h3 className="text-center text-2xl font-bold mb-4 text-gray-800">Sign Up</h3>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
-            <div className="flex items-center border border-gray-300 rounded-md px-3 py-2">
-              <FaUser className="text-gray-500 mr-2" />
-              <input
-                type="text"
-                className="w-full outline-none"
-                placeholder="Type your username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-              />
+    <AuthLayout
+      title="Create your account"
+      subtitle="Join Electronica for faster checkout and exclusive deals."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">Sign in</Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <AuthField id="username" label="Username" icon={User} autoComplete="username" placeholder="Choose a username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+        <AuthField id="email" label="Email" icon={Mail} type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+
+        <div>
+          <AuthField id="password" label="Password" icon={Lock} type="password" autoComplete="new-password" placeholder="Create a password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          {password && (
+            <div className="mt-3">
+              <div className="flex gap-1">
+                {rules.map((_, i) => (
+                  <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i < passed ? strengthColor : "bg-ink-100"}`} />
+                ))}
+              </div>
+              <ul className="mt-2 grid grid-cols-2 gap-1">
+                {rules.map((r) => {
+                  const ok = r.test(password);
+                  return (
+                    <li key={r.label} className={`flex items-center gap-1.5 text-xs ${ok ? "text-emerald-600" : "text-ink-400"}`}>
+                      <Check className={`h-3 w-3 ${ok ? "opacity-100" : "opacity-30"}`} /> {r.label}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
+          )}
+        </div>
+
+        <div>
+          <AuthField id="confirm" label="Confirm password" icon={Lock} type="password" autoComplete="new-password" placeholder="Repeat your password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+          {mismatch && <p className="mt-1.5 text-xs text-red-600">Passwords don’t match</p>}
+        </div>
+
+        {error && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error}
           </div>
+        )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <div className="flex items-center border border-gray-300 rounded-md px-3 py-2">
-              <FaEnvelope className="text-gray-500 mr-2" />
-              <input
-                type="email"
-                className="w-full outline-none"
-                placeholder="Type your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-          </div>
+        <button type="submit" disabled={loading} className="btn-brand w-full py-3 text-base">
+          {loading && <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+          {loading ? "Creating account…" : "Create account"}
+        </button>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-            <div className="flex items-center border border-gray-300 rounded-md px-3 py-2">
-              <FaLock className="text-gray-500 mr-2" />
-              <input
-                type="password"
-                className="w-full outline-none"
-                placeholder="Type your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
-            <div className="flex items-center border border-gray-300 rounded-md px-3 py-2">
-              <FaLock className="text-gray-500 mr-2" />
-              <input
-                type="password"
-                className="w-full outline-none"
-                placeholder="Confirm your password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          {error && <p className="text-red-600 text-sm text-center">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2 rounded-md text-white font-semibold bg-gradient-to-r from-blue-500 to-fuchsia-500 hover:opacity-90 transition-opacity"
-          >
-            {loading ? 'Loading...' : 'SIGN UP'}
-          </button>
-
-          <div className="text-center text-sm text-gray-700 mt-3">
-            Already have an account?{" "}
-            <Link to="/login" className="font-bold text-blue-700 hover:underline">
-              LOGIN
-            </Link>
-          </div>
-        </form>
-      </div>
-    </div>
+        <p className="text-center text-xs text-ink-400">
+          By creating an account you agree to our Terms of Service and Privacy Policy.
+        </p>
+      </form>
+    </AuthLayout>
   );
 };
 

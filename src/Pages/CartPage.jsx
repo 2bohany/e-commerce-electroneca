@@ -1,136 +1,118 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowRight, ShoppingBag } from "lucide-react";
 import CartItem from "../components/CartItem.jsx";
 import CartTotals from "../components/CartTotal.jsx";
 import CouponForm from "../components/CouponForm.jsx";
-import CartActions from "../components/CartActions.jsx";
 import Navbar from "../components/Navbar.jsx";
 import Footer from "../components/Footer.jsx";
+import { cartTotals, COUPONS, itemCount, removeItem, setItemQty } from "../lib/cart";
 
-function CartPage({ cart, setCart ,wishlist, setWishlist  }) {
-    const [discount, setDiscount] = useState(0);
-    const [discountCode, setDiscountCode] = useState('');
-    const handleApplyCoupon = (code) => {
-        const validCoupons = {
-            'SAVE10': 10,
-            'FREESHIP': 5,
-            'WELCOME20': 20,
-            'DISCOUNT10': 10
-        };
+function CartPage({ cart, setCart, wishlist, setWishlist }) {
+  const navigate = useNavigate();
+  const [discountCode, setDiscountCode] = useState("");
+  const [couponError, setCouponError] = useState("");
+  const discountPct = COUPONS[discountCode] || 0;
 
-        if (code === "") {
-            setDiscount(0);
-            setDiscountCode('');
-            return;
-        }
+  const handleApplyCoupon = (code) => {
+    if (COUPONS[code]) {
+      setDiscountCode(code);
+      setCouponError("");
+      return true;
+    }
+    setCouponError("That code isn’t valid. Please check and try again.");
+    return false;
+  };
 
-        if (validCoupons[code]) {
-            setDiscount(validCoupons[code]);
-            setDiscountCode(code);
-        } else {
-            alert('Invalid coupon code');
-        }
-    };
+  const handleQuantityChange = (id, amount) => {
+    setCart((prev) => {
+      const item = prev.find((i) => i.id === id);
+      return item ? setItemQty(prev, id, item.counter + amount) : prev;
+    });
+  };
 
-    const handleQuantityChange = (id, amount) => {
-        setCart((prev) =>
-            prev.map((item) => {
-                if (item.id === id) {
-                    const newCounter = item.counter + amount;
+  const { subtotal, discount, shipping, tax, total } = cartTotals(cart, discountPct);
+  const count = itemCount(cart);
 
-                    if (newCounter < 1) return item;
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Navbar cart={cart} setCart={setCart} wishlist={wishlist} setWishlist={setWishlist} />
 
-                    const availableStock = item.originalQuantity - (item.counter + amount);
-                    if (availableStock < 0) {
-                        alert(`Only ${item.originalQuantity - item.counter} more items available`);
-                        return item;
-                    }
+      <main className="container-page flex-1 py-10 pb-20">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-ink-900">Shopping cart</h1>
+            <p className="mt-1 text-sm text-ink-500">
+              {count} {count === 1 ? "item" : "items"} in your cart
+            </p>
+          </div>
+          <Link to="/shop" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-600 hover:text-brand-600">
+            <ArrowLeft className="h-4 w-4" /> Continue shopping
+          </Link>
+        </div>
 
-                    return {
-                        ...item,
-                        counter: newCounter,
-                        finalPrice: (item.offerPrice || item.price) * newCounter,
-                    };
-                }
-                return item;
-            })
-        );
-    };
+        {cart.length === 0 ? (
+          <div className="panel flex flex-col items-center px-6 py-20 text-center">
+            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-ink-50 text-ink-400">
+              <ShoppingBag className="h-8 w-8" />
+            </div>
+            <h2 className="text-xl font-semibold text-ink-900">Your cart is empty</h2>
+            <p className="mt-2 max-w-sm text-sm text-ink-500">
+              Browse our catalogue and add your favourite products — they’ll show up here.
+            </p>
+            <Link to="/shop" className="btn-brand mt-6 px-6 py-3">
+              Start shopping <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+            <section className="panel p-5 sm:p-6" aria-label="Cart items">
+              <ul className="divide-y divide-ink-100">
+                {cart.map((item) => (
+                  <CartItem
+                    key={item.id}
+                    item={item}
+                    onQuantityChange={handleQuantityChange}
+                    onRemove={(id) => setCart((prev) => removeItem(prev, id))}
+                  />
+                ))}
+              </ul>
+            </section>
 
-    const handleRemoveCoupon = () => {
-        setDiscount(0);
-        setDiscountCode('');
-    };
-
-    const handleRemove = (id) => {
-        setCart((prev) => prev.filter((item) => item.id !== id));
-    };
-
-    const subTotal = cart.reduce(
-        (sum, item) => sum + (item.finalPrice || (item.offerPrice || item.price) * item.counter),
-        0
-    );
-
-    const discountAmount = (subTotal * discount) / 100;
-    const tax = (subTotal - discountAmount) * 0.2;
-    const total = subTotal - discountAmount + tax;
-
-    return (
-        <>
-            <Navbar cart={cart} setCart={setCart} wishlist={wishlist} setWishlist={setWishlist}  />
-            <div className="flex flex-col lg:flex-row justify-around mt-10 mb-20 px-4 text-[#001937]">
-    <div className="w-full lg:w-2/3">
-        <h2 className="text-xl font-bold mb-4 text-[#001937]">Shopping Cart</h2>
-        <div className="border border-[#E0045D] rounded-md p-4 bg-white shadow-md">
-            {cart.length === 0 ? (
-                <div className="text-center py-8">
-                    <p className="mb-4 text-[#001937]">Your cart is empty.</p>
-                    <Link
-                        to="/shop"
-                        className="px-6 py-2 rounded-md bg-[#E0045D] text-white font-semibold hover:bg-[#c10353] transition"
+            <aside>
+              <div className="panel sticky top-32 p-6">
+                <CartTotals
+                  subTotal={subtotal}
+                  shipping={shipping}
+                  tax={tax}
+                  discount={discount}
+                  total={total}
+                  discountCode={discountCode}
+                  action={
+                    <button
+                      onClick={() => navigate("/checkout", { state: { coupon: discountCode } })}
+                      className="btn-brand w-full py-3.5 text-base"
                     >
-                        Continue Shopping
-                    </Link>
-                </div>
-            ) : (
-                cart.map((item) => (
-                    <CartItem
-                        key={item.id}
-                        item={item}
-                        onQuantityChange={handleQuantityChange}
-                        onRemove={handleRemove}
-                    />
-                ))
-            )}
-        </div>
+                      Proceed to checkout <ArrowRight className="h-4 w-4" />
+                    </button>
+                  }
+                >
+                  <CouponForm
+                    onApplyCoupon={handleApplyCoupon}
+                    onRemoveCoupon={() => setDiscountCode("")}
+                    currentCode={discountCode}
+                    error={couponError}
+                  />
+                </CartTotals>
+              </div>
+            </aside>
+          </div>
+        )}
+      </main>
+
+      <Footer />
     </div>
-
-    <div className="w-full lg:w-1/4 mt-10 lg:mt-0 space-y-4">
-        <div className="bg-white border border-[#E0045D] rounded-md p-4 shadow-md">
-            <CouponForm
-                onApplyCoupon={handleApplyCoupon}
-                onRemoveCoupon={handleRemoveCoupon}
-                currentCode={discountCode}
-            />
-        </div>
-
-        <div className="bg-white border border-[#E0045D] rounded-md p-4 shadow-md">
-            <CartTotals
-                subTotal={subTotal}
-                tax={tax}
-                discount={discountAmount}
-                total={total}
-                cart={cart}
-                discountCode={discountCode}
-                onRemoveCoupon={handleRemoveCoupon}
-            />
-        </div>
-    </div>
-</div>
-
-            <Footer />
-        </>
-    );
+  );
 }
 
 export default CartPage;

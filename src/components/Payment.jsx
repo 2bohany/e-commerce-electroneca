@@ -37,17 +37,19 @@ const Payment = () => {
   const handlePayment = async () => {
     if (!validateForm()) return;
 
+    const paymentApiUrl = import.meta.env.VITE_PAYMENT_API_URL || "http://localhost:5000";
+
     try {
-      const tokenRes = await axios.post("http://localhost:5000/get-token");
+      const tokenRes = await axios.post(`${paymentApiUrl}/get-token`);
       const authToken = tokenRes.data.token;
 
-      const orderRes = await axios.post("http://localhost:5000/create-order", {
+      const orderRes = await axios.post(`${paymentApiUrl}/create-order`, {
         token: authToken,
         amount: amount
       });
       const orderId = orderRes.data.orderId;
 
-      const paymentKeyRes = await axios.post("http://localhost:5000/get-payment-key", {
+      const paymentKeyRes = await axios.post(`${paymentApiUrl}/get-payment-key`, {
         token: authToken,
         orderId: orderId,
         amount: amount,
